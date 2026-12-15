@@ -41,10 +41,6 @@ const driverSchema = new Schema(
       sparse: true,
       match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Email format is invalid'],
     },
-    isActive: {
-      type: Boolean,
-      default: true,
-    },
     activeCar: {
       type: Schema.Types.ObjectId,
       ref: 'Car',
