@@ -33,7 +33,7 @@ async function shutdown(signal) {
     process.exit(0);
   } catch (err) {
     console.error('Error during shutdown:', err);
-    process.exit(1);
+    process.exit(1);  
   }
 }
 
