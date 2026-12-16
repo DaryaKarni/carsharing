@@ -1,0 +1,737 @@
+openapi: 3.0.3
+info:
+  title: Car-Sharing REST API
+  version: 1.0.0
+  description: REST API for managing car-sharing fleet, drivers, and trips.
+
+servers:
+  - url: http://localhost:3000
+    description: Local / Docker server
+
+tags:
+  - name: Health
+    description: Service health check
+  - name: Cars
+    description: Fleet management (CRUD)
+  - name: Drivers
+    description: Drivers management (CRUD)
+  - name: Trips
+    description: Reservation and trip lifecycle
+
+components:
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      description: MongoDB ObjectId
+      schema:
+        type: string
+        example: 675f1a2b3c4d5e6f7a8b9c0d
+    CarIdParam:
+      name: carId
+      in: path
+      required: true
+      description: Car MongoDB ObjectId
+      schema:
+        type: string
+        example: 675f1a2b3c4d5e6f7a8b9c0d
+    PageQuery:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    LimitQuery:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: error
+        message:
+          type: string
+          example: Resource not found
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+    Pagination:
+      type: object
+      properties:
+        total:
+          type: integer
+          example: 42
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        pages:
+          type: integer
+          example: 3
+
+    GeoPoint:
+      type: object
+      required: [type, coordinates]
+      properties:
+        type:
+          type: string
+          enum: [Point]
+          example: Point
+        coordinates:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: number
+          description: '[longitude, latitude]'
+          example: [27.5618, 53.9023]
+
+    ProductionInfo:
+      type: object
+      required: [brand, model, year]
+      properties:
+        brand:
+          type: string
+          example: Toyota
+        model:
+          type: string
+          example: Corolla
+        year:
+          type: integer
+          minimum: 1980
+          example: 2022
+
+    CurrentRun:
+      type: object
+      nullable: true
+      properties:
+        driver:
+          type: string
+          nullable: true
+          example: 675f1a2b3c4d5e6f7a8b9c0e
+        reservedAt:
+          type: string
+          format: date-time
+          nullable: true
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        startMileage:
+          type: number
+          nullable: true
+        startFuelLevel:
+          type: number
+          nullable: true
+
+    TripHistoryItem:
+      type: object
+      properties:
+        _id:
+          type: string
+        driver:
+          type: string
+        reservedAt:
+          type: string
+          format: date-time
+          nullable: true
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        startMileage:
+          type: number
+        endMileage:
+          type: number
+        startFuelLevel:
+          type: number
+        endFuelLevel:
+          type: number
+
+    Car:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 675f1a2b3c4d5e6f7a8b9c0d
+        vin:
+          type: string
+          example: 1HGCM82633A004352
+        registrationNumber:
+          type: string
+          example: 7777AB-7
+        productionInfo:
+          $ref: '#/components/schemas/ProductionInfo'
+        status:
+          type: string
+          enum: [Free, Reserved, In Use, Unavailable, In Service]
+          example: Free
+        fuelLevel:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 100
+        mileage:
+          type: number
+          minimum: 0
+          example: 12500
+        location:
+          $ref: '#/components/schemas/GeoPoint'
+        currentRun:
+          $ref: '#/components/schemas/CurrentRun'
+        tripsHistory:
+          type: array
+          items:
+            $ref: '#/components/schemas/TripHistoryItem'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateCarInput:
+      type: object
+      required: [vin, registrationNumber, productionInfo, location]
+      properties:
+        vin:
+          type: string
+          example: 1HGCM82633A004352
+        registrationNumber:
+          type: string
+          example: 7777AB-7
+        productionInfo:
+          $ref: '#/components/schemas/ProductionInfo'
+        status:
+          type: string
+          enum: [Free, Unavailable, In Service]
+          default: Free
+        fuelLevel:
+          type: number
+          minimum: 0
+          maximum: 100
+          default: 100
+        mileage:
+          type: number
+          minimum: 0
+          default: 0
+        location:
+          $ref: '#/components/schemas/GeoPoint'
+
+    UpdateCarInput:
+      type: object
+      properties:
+        vin:
+          type: string
+        registrationNumber:
+          type: string
+        productionInfo:
+          $ref: '#/components/schemas/ProductionInfo'
+        status:
+          type: string
+          enum: [Free, Unavailable, In Service]
+        fuelLevel:
+          type: number
+          minimum: 0
+          maximum: 100
+        mileage:
+          type: number
+          minimum: 0
+        location:
+          $ref: '#/components/schemas/GeoPoint'
+
+    Driver:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 675f1a2b3c4d5e6f7a8b9c0e
+        licenseNumber:
+          type: string
+          example: AB123456
+        firstName:
+          type: string
+          example: Ivan
+        lastName:
+          type: string
+          example: Petrov
+        phone:
+          type: string
+          example: '+375291112233'
+        email:
+          type: string
+          example: ivan@example.com
+        activeCar:
+          type: string
+          nullable: true
+          example: null
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateDriverInput:
+      type: object
+      required: [licenseNumber, firstName, lastName, phone]
+      properties:
+        licenseNumber:
+          type: string
+          example: AB123456
+        firstName:
+          type: string
+          example: Ivan
+        lastName:
+          type: string
+          example: Petrov
+        phone:
+          type: string
+          example: '+375291112233'
+        email:
+          type: string
+          example: ivan@example.com
+
+    UpdateDriverInput:
+      type: object
+      properties:
+        licenseNumber:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+
+    TripActionInput:
+      type: object
+      required: [driverId]
+      properties:
+        driverId:
+          type: string
+          example: 675f1a2b3c4d5e6f7a8b9c0e
+
+    FinishTripInput:
+      type: object
+      required: [driverId, endMileage, endFuelLevel]
+      properties:
+        driverId:
+          type: string
+          example: 675f1a2b3c4d5e6f7a8b9c0e
+        endMileage:
+          type: number
+          minimum: 0
+          example: 12545
+        endFuelLevel:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 82
+        location:
+          $ref: '#/components/schemas/GeoPoint'
+
+  responses:
+    BadRequest:
+      description: Validation or invalid ID error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Action forbidden for this driver
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Business rule or duplicate conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /api/cars:
+    get:
+      tags: [Cars]
+      summary: Get paginated list of cars
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [Free, Reserved, In Use, Unavailable, In Service]
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: List of cars
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Car'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+    post:
+      tags: [Cars]
+      summary: Create a new car
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCarInput'
+      responses:
+        '201':
+          description: Car created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Car'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/cars/{id}:
+    get:
+      tags: [Cars]
+      summary: Get car by ID
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Car details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Car'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags: [Cars]
+      summary: Update car by ID
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCarInput'
+      responses:
+        '200':
+          description: Car updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Car'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+    delete:
+      tags: [Cars]
+      summary: Delete car by ID
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Car deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/drivers:
+    get:
+      tags: [Drivers]
+      summary: Get paginated list of drivers
+      parameters:
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: List of drivers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Driver'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+
+    post:
+      tags: [Drivers]
+      summary: Create a new driver
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDriverInput'
+      responses:
+        '201':
+          description: Driver created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Driver'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/drivers/{id}:
+    get:
+      tags: [Drivers]
+      summary: Get driver by ID
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Driver details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Driver'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags: [Drivers]
+      summary: Update driver by ID
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDriverInput'
+      responses:
+        '200':
+          description: Driver updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Driver'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+    delete:
+      tags: [Drivers]
+      summary: Delete driver by ID
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Driver deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/trips/{carId}/reserve:
+    post:
+      tags: [Trips]
+      summary: Reserve a free car (Free -> Reserved)
+      parameters:
+        - $ref: '#/components/parameters/CarIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripActionInput'
+      responses:
+        '200':
+          description: Car reserved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Car'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/trips/{carId}/start:
+    post:
+      tags: [Trips]
+      summary: Start a trip (Reserved -> In Use)
+      parameters:
+        - $ref: '#/components/parameters/CarIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripActionInput'
+      responses:
+        '200':
+          description: Trip started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Car'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/trips/{carId}/finish:
+    post:
+      tags: [Trips]
+      summary: Finish a trip and record history (In Use -> Free)
+      parameters:
+        - $ref: '#/components/parameters/CarIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinishTripInput'
+      responses:
+        '200':
+          description: Trip finished
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Car'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/trips/{carId}/cancel:
+    post:
+      tags: [Trips]
+      summary: Cancel active reservation (Reserved -> Free)
+      parameters:
+        - $ref: '#/components/parameters/CarIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripActionInput'
+      responses:
+        '200':
+          description: Reservation cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Car'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/trips/{carId}/history:
+    get:
+      tags: [Trips]
+      summary: Get trips history for a car
+      parameters:
+        - $ref: '#/components/parameters/CarIdParam'
+      responses:
+        '200':
+          description: Trips history list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TripHistoryItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'

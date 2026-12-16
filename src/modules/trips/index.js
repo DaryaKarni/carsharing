@@ -1,0 +1,1 @@
+export { tripRoutes } from './trip.routes.js';
